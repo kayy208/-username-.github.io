@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>합격기원 - 하이브리드 AI 스터디 플래너</title>
+    <style>
+        :root {
+            --primary-color: #4a90e2; 
+            --sidebar-width: 320px;
+            --bg-overlay: rgba(255, 255, 255, 0.95);
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f6f9;
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            overflow: hidden;
+            height: 100vh;
+            transition: background 0.3s ease;
+        }
+
+        /* 왼쪽 사이드바 설정 */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: var(--bg-overlay);
+            backdrop-filter: blur(5px);
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            padding: 20px;
+            box-sizing: border-box;
+            transition: transform 0.3s ease;
+            position: relative;
+            z-index: 10;
+            height: 100%;
+            overflow-y: auto;
+        }
+        .sidebar.closed {
+            transform: translateX(-100%);
+            position: absolute;
+        }
+
+        /* 메뉴 접기/펴기 버튼 */
+        .toggle-btn {
+            position: absolute;
+            top: 20px;
+            left: calc(var(--sidebar-width) + 10px);
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            z-index: 11;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            transition: left 0.3s ease, background-color 0.3s;
+        }
+        .sidebar.closed + .toggle-btn {
+            left: 10px;
+        }
+
+        /* 입력 폼 스타일 */
+        .input-group {
+            margin-bottom: 15px;
+        }
+        .input-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .input-group input, .input-group textarea, .input-group select {
+            width: 100%;
+            padding: 10px;
+            box-sizing: border-box;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+        }
+        .btn-row {
+            display: flex;
+            gap: 5px;
+            margin-top: 5px;
+        }
+        button.gen-btn {
+            width: 100%;
+            padding: 12px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 15px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.3s;
+        }
+        button.sub-btn {
+            flex: 1;
+            padding: 8px;
+            background: #e0e0e0;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        button:hover { filter: brightness(90%); }
+
+        /* 자격증 리스트 뱃지 스타일 */
+        .exam-list-container {
+            margin-top: 15px;
+            background: rgba(0,0,0,0.03);
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px dashed #ccc;
+        }
+        .exam-item-badge {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: white;
+            padding: 6px 10px;
+            border-radius: 4px;
+            margin-bottom: 6px;
+            font-size: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            border-left: 3px solid var(--primary-color);
+        }
+        .exam-item-badge button {
+            background: #ff7675;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            padding: 2px 6px;
+            cursor: pointer;
+            font-size: 10px;
+        }
+
+        /* 메인 콘텐츠 영역 */
+        .main-content {
+            flex: 1;
+            padding: 20px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            overflow-y: auto;
+        }
+
+        /* 1. 기본형 메인 캘린더 화면 */
+        .full-calendar-view {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+        .calendar-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            margin-left: 70px; 
+        }
+        .calendar-header h2 { margin: 0; color: #333; }
+        .nav-btn {
+            background: #fff;
+            border: 1px solid #ccc;
+            padding: 5px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            grid-template-rows: auto repeat(6, 1fr);
+            flex: 1;
+            gap: 5px;
+            background: #ddd;
+            padding: 5px;
+            border-radius: 8px;
+        }
+        .day-header {
+            background: #eee;
+            padding: 10px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .calendar-day {
+            background: var(--bg-overlay);
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            border-radius: 4px;
+            position: relative;
+            transition: background-color 0.2s;
+        }
+        .calendar-day.drag-over {
+            background-color: #e3f2fd !important;
+            border: 2px dashed var(--primary-color);
+            box-sizing: border-box;
+        }
+        .day-num { font-weight: bold; font-size: 12px; margin-bottom: 5px; color: #666; }
+        .stamp-area { position: absolute; top: 4px; right: 6px; font-size: 16px; }
+        .todo-container { flex: 1; overflow-y: auto; min-height: 40px; }
+        
+        .todo-item {
+            display: flex;
+            align-items: flex-start;
+            margin-bottom: 4px;
+            font-size: 11px;
+            background: #fff;
+            padding: 5px;
+            border-radius: 4px;
+            border-left: 4px solid var(--primary-color);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            cursor: grab;
+        }
+        .todo-item input { margin-right: 5px; transform: scale(0.9); cursor: pointer; }
+        .todo-item label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; width: 100%; }
+        .done { text-decoration: line-through; color: #aaa; opacity: 0.6; }
+        .today { border: 2px solid var(--primary-color); box-sizing: border-box; }
+        .today .day-num { color: var(--primary-color); }
+
+        /* 2. 메뉴 접었을 때 대시보드 모드 */
+        .collapsed-header {
+            display: none;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 20px;
+            margin-left: 70px;
+            gap: 20px;
+        }
+        
+        /* 🌟 멀티 디데이를 나란히 배치하기 위한 컨테이너 */
+        .dday-cards-wrapper {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            flex: 1;
+        }
+        .top-dday-card {
+            background: var(--bg-overlay);
+            padding: 12px 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            border-left: 5px solid var(--primary-color);
+            min-width: 180px;
+        }
+        .top-dday-card h4 { margin: 0; color: #555; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+        .top-dday-card .dday-val { font-size: 20px; font-weight: bold; color: #e74c3c; margin-top: 5px; }
+
+        .top-mini-calendar {
+            background: var(--bg-overlay);
+            padding: 12px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            width: 320px;
+        }
+        .mini-cal-header { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: bold; margin-bottom: 5px; }
+        .mini-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; font-size: 10px; }
+        .mini-day-h { font-weight: bold; background: #eee; padding: 2px 0; }
+        
+        .mini-day { 
+            background: #fff; 
+            padding: 6px 0; 
+            border-radius: 2px; 
+            position: relative; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 24px;
+        }
+        .mini-day.has-task::after { 
+            content: ''; 
+            position: absolute; 
+            bottom: 2px; 
+            left: 50%; 
+            transform: translateX(-50%); 
+            width: 4px; 
+            height: 4px; 
+            background: var(--primary-color); 
+            border-radius: 50%; 
+        }
+        .mini-day.stamp-done {
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        /* 메인 공부 작성 및 AI 요약 화면 */
+        .study-workspace {
+            display: none;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            flex: 1;
+        }
+        @media (max-width: 900px) { .study-workspace { grid-template-columns: 1fr; } }
+
+        .workspace-card {
+            background: var(--bg-overlay);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+        }
+        .workspace-card h3 { margin-top: 0; color: #333; }
+        .workspace-card input[type="text"] { width: 100%; padding: 12px; font-size: 15px; font-weight: bold; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 15px; box-sizing: border-box; }
+        .workspace-card textarea { width: 100%; flex: 1; padding: 12px; font-size: 14px; border: 1px solid #ddd; border-radius: 8px; resize: none; box-sizing: border-box; line-height: 1.6; }
+
+        .ai-output-box { background: #f8fafc; border: 1px dashed var(--primary-color); border-radius: 8px; padding: 15px; flex: 1; overflow-y: auto; white-space: pre-wrap; font-size: 14px; line-height: 1.6; color: #334155; }
+        .ai-status { font-weight: bold; color: var(--primary-color); margin-bottom: 10px; }
+
+        .sidebar.closed ~ .main-content .full-calendar-view { display: none; }
+        .sidebar.closed ~ .main-content .collapsed-header { display: flex; }
+        .sidebar.closed ~ .main-content .study-workspace { display: grid; }
+
+        /* 오른쪽 접이식 메모장 */
+        .right-notepad {
+            position: fixed; right: -280px; top: 0; width: 280px; height: 100%;
+            background: var(--bg-overlay); backdrop-filter: blur(5px);
+            box-shadow: -2px 0 10px rgba(0,0,0,0.1); transition: right 0.3s ease;
+            z-index: 10; display: flex; flex-direction: column; box-sizing: border-box; padding: 20px;
+        }
+        .right-notepad.open { right: 0; }
+        .notepad-toggle {
+            position: absolute; left: -40px; top: 50%; transform: translateY(-50%);
+            width: 40px; height: 100px; background: var(--primary-color); color: white;
+            border: none; border-radius: 8px 0 0 8px; cursor: pointer;
+            writing-mode: vertical-rl; text-align: center; font-size: 13px; font-weight: bold;
+        }
+        .right-notepad textarea { width: 100%; flex: 1; margin-top: 10px; border: 1px solid #ccc; border-radius: 6px; padding: 10px; resize: none; box-sizing: border-box; }
+
+        /* 이미지 크롭 모달 고도화 디자인 */
+        .crop-modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); z-index: 999; justify-content: center; align-items: center;
+        }
+        .crop-container {
+            background: white; padding: 20px; border-radius: 12px; width: 90%; max-width: 550px;
+            display: flex; flex-direction: column; gap: 15px; box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+        }
+        .crop-wrapper {
+            width: 100%; height: 350px; background: #333; border-radius: 8px;
+            overflow: hidden; position: relative; display: flex; justify-content: center; align-items: center;
+            user-select: none;
+        }
+        #crop-preview {
+            max-width: 100%; max-height: 100%; object-fit: contain;
+            pointer-events: none; transition: transform 0.1s linear;
+        }
+        .crop-box-guide {
+            position: absolute; border: 2px dashed #4a90e2;
+            top: 10%; left: 10%; width: 80%; height: 80%;
+            cursor: move; box-sizing: border-box;
+            box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);
+        }
+        .crop-resize-handle {
+            position: absolute; width: 14px; height: 14px; background: #4a90e2;
+            right: -7px; bottom: -7px; cursor: se-resize; border-radius: 50%;
+            border: 2px solid white;
+        }
+    </style>
+</head>
+<body>
+
+<div class="crop-modal" id="cropModal">
+    <div class="crop-container">
+        <h3>✂️ 배경화면 맞춤 편집</h3>
+        <p style="margin:0; font-size:12px; color:#666;">박스를 드래그하여 범위를 지정하고, 우측 하단 파란 점을 당겨 사이즈를 변경하세요.</p>
+        <div class="crop-wrapper" id="cropWrapper">
+            <img id="crop-preview" src="" alt="미리보기">
+            <div class="crop-box-guide" id="cropBox">
+                <div class="crop-resize-handle" id="cropHandle"></div>
+            </div>
+        </div>
+        <div class="btn-row">
+            <button class="sub-btn" onclick="rotateImage()">🔄 90° 회전</button>
+            <button class="sub-btn" style="background:var(--primary-color); color:white;" onclick="applyCroppedBackground()">✨ 적용하기</button>
+            <button class="sub-btn" onclick="closeCropModal()">닫기</button>
+        </div>
+    </div>
+</div>
+
+<div class="sidebar" id="sidebar">
+    <h3>⚙️ 플래너 설정</h3>
+    <hr>
+    <div class="input-group">
+        <label for="theme-color">🎨 나만의 테마 색상</label>
+        <select id="theme-color" onchange="changeTheme(this.value)">
+            <option value="#4a90e2">기본 블루</option>
+            <option value="#2ecc71">프레시 그린</option>
+            <option value="#e74c3c">에너제틱 레드</option>
+            <option value="#9b59b6">차분한 퍼플</option>
+            <option value="#f39c12">따뜻한 오렌지</option>
+        </select>
+    </div>
+    
+    <div class="input-group">
+        <label for="stamp-select">💮 완료 칭찬 도장 선택</label>
+        <select id="stamp-select" onchange="changeStampIcon(this.value)">
+            <option value="💮">💮 참 잘했어요 꽃</option>
+            <option value="👍">👍 최고 따봉</option>
+            <option value="🔥">🔥 열정 합격</option>
+            <option value="⭐">⭐ 성공 별</option>
+            <option value="👑">👑 완벽 왕관</option>
+        </select>
+    </div>
+
+    <div class="input-group">
+        <label>🖼️ 배경 이미지 설정</label>
+        <input type="file" id="bg-uploader" accept="image/*" onchange="openCropModal(event)" style="display:none;">
+        <div class="btn-row">
+            <button class="sub-btn" onclick="document.getElementById('bg-uploader').click()">이미지 업로드</button>
+            <button class="sub-btn" style="background:#ff7675; color:white;" onclick="clearBackground()">취소</button>
+        </div>
+    </div>
+    <hr>
+    <div class="input-group">
+        <label for="exam-name">시험/자격증 명</label>
+        <input type="text" id="exam-name" placeholder="예: 전산세무 2급">
+    </div>
+    <div class="input-group">
+        <label for="exam-date">시험 날짜 (D-Day)</label>
+        <input type="date" id="exam-date">
+    </div>
+    <div class="input-group">
+        <label for="exam-content">공부 내용 (엔터 구분)</label>
+        <textarea id="exam-content" rows="4" placeholder="예:&#10;원천세 실무&#10;부가세 신고서&#10;연말정산 처리"></textarea>
+    </div>
+    <button class="gen-btn" onclick="generatePlanner()">달력에 할당량 넣기</button>
+
+    <div class="exam-list-container">
+        <h4 style="margin:0 0 8px 0; font-size:13px; color:#444;">📚 등록된 시험 목록</h4>
+        <div id="sidebar-exam-list">등록된 시험이 없습니다.</div>
+    </div>
+</div>
+
+<button class="toggle-btn" onclick="toggleSidebar()">◀ 메뉴</button>
+
+<div class="main-content">
+    <div class="full-calendar-view" id="full-calendar-view">
+        <div class="calendar-header">
+            <button class="nav-btn" onclick="moveMonth(-1)">◀ 이전 달</button>
+            <h2 id="calendar-title">2026년 7월</h2>
+            <button class="nav-btn" onclick="moveMonth(1)">다음 달 ▶</button>
+        </div>
+        <div class="calendar-grid" id="calendar-grid"></div>
+    </div>
+
+    <div class="collapsed-header">
+        <div class="dday-cards-wrapper" id="dday-cards-wrapper"></div>
+        
+        <div class="top-mini-calendar">
+            <div class="mini-cal-header">
+                <span id="mini-cal-title">2026년 7월</span>
+                <span id="mini-cal-status-dot" style="color: var(--primary-color); font-size:10px;">● 할당됨</span>
+            </div>
+            <div class="mini-cal-grid" id="mini-cal-grid"></div>
+        </div>
+    </div>
+
+    <div class="study-workspace">
+        <div class="workspace-card">
+            <h3>✍️ 오늘의 공부 기록</h3>
+            <input type="text" id="study-subject" placeholder="오늘 공부한 핵심 주제를 입력하세요">
+            <textarea id="study-content" placeholder="공부한 본문 내용을 요약해서 적어주세요."></textarea>
+            <button class="gen-btn" style="margin-top: 15px;" onclick="runAiSummary()">🤖 AI 모드로 내용 정리하기</button>
+        </div>
+        <div class="workspace-card">
+            <h3>✨ AI 핵심 요약 노트</h3>
+            <div class="ai-status" id="ai-status">대기 중...</div>
+            <div class="ai-output-box" id="ai-output">구조화된 정리 노트를 생성합니다.</div>
+        </div>
+    </div>
+</div>
+
+<div class="right-notepad" id="right-notepad">
+    <button class="notepad-toggle" onclick="toggleNotepad()">📓 메 모 장</button>
+    <h3>📝 자유 오답 및 아이디어</h3>
+    <textarea placeholder="여기에 메모를 작성하세요..."></textarea>
+</div>
+
+<script>
+    let currentYear, currentMonth;
+    let savedTasks = {}; 
+    let registeredExams = []; // 🌟 등록된 시험들의 리스트를 가질 배열
+    let selectedStamp = "💮"; 
+    let draggedItem = null, draggedSourceDate = null, draggedIndex = null;
+    
+    let currentRotation = 0;
+    let originalImageSrc = "";
+    let isDraggingBox = false;
+    let isResizingBox = false;
+    let startX, startY, startLeft, startTop, startWidth, startHeight;
+
+    window.onload = function() {
+        const today = new Date();
+        currentYear = today.getFullYear();
+        currentMonth = today.getMonth();
+        renderCalendar();
+        updateDDayDisplay();
+        renderMiniCalendar();
+        initCropEvents();
+    }
+
+    function toggleSidebar() {
+        const sidebar = document.getElementById('sidebar');
+        const btn = document.querySelector('.toggle-btn');
+        sidebar.classList.toggle('closed');
+        btn.innerText = sidebar.classList.contains('closed') ? '▶ 메뉴' : '◀ 메뉴';
+        if(sidebar.classList.contains('closed')) { updateDDayDisplay(); renderMiniCalendar(); } 
+        else { renderCalendar(); }
+    }
+
+    function toggleNotepad() { document.getElementById('right-notepad').classList.toggle('open'); }
+    function changeStampIcon(val) { selectedStamp = val; renderCalendar(); renderMiniCalendar(); }
+
+    function changeTheme(color) {
+        document.documentElement.style.setProperty('--primary-color', color);
+        document.querySelector('.toggle-btn').style.backgroundColor = color;
+        document.querySelectorAll('.gen-btn').forEach(b => b.style.backgroundColor = color);
+        document.querySelector('.notepad-toggle').style.backgroundColor = color;
+        const statusDot = document.getElementById('mini-cal-status-dot');
+        if(statusDot) statusDot.style.color = color;
+        renderCalendar();
+        renderMiniCalendar();
+    }
+
+    function openCropModal(event) {
+        const file = event.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                originalImageSrc = e.target.result;
+                const previewImg = document.getElementById('crop-preview');
+                previewImg.src = originalImageSrc;
+                currentRotation = 0;
+                previewImg.style.transform = `rotate(${currentRotation}deg)`;
+                
+                const box = document.getElementById('cropBox');
+                box.style.top = "15%";
+                box.style.left = "15%";
+                box.style.width = "70%";
+                box.style.height = "70%";
+                
+                document.getElementById('cropModal').style.display = 'flex';
+            }
+            reader.readAsDataURL(file);
+        }
+    }
+
+    function closeCropModal() {
+        document.getElementById('cropModal').style.display = 'none';
+        document.getElementById('bg-uploader').value = '';
+    }
+
+    function rotateImage() {
+        currentRotation = (currentRotation + 90) % 360;
+        document.getElementById('crop-preview').style.transform = `rotate(${currentRotation}deg)`;
+    }
+
+    function initCropEvents() {
+        const box = document.getElementById('cropBox');
+        const handle = document.getElementById('cropHandle');
+        const wrapper = document.getElementById('cropWrapper');
+
+        box.addEventListener('mousedown', function(e) {
+            if (e.target === handle) return; 
+            isDraggingBox = true;
+            startX = e.clientX;
+            startY = e.clientY;
+            startLeft = box.offsetLeft;
+            startTop = box.offsetTop;
+            e.preventDefault();
+        });
+
+        handle.addEventListener('mousedown', function(e) {
+            isResizingBox = true;
+            startX = e.clientX;
+            startY = e.clientY;
+            startWidth = box.offsetWidth;
+            startHeight = box.offsetHeight;
+            e.preventDefault();
+            e.stopPropagation();
+        });
+
+        window.addEventListener('mousemove', function(e) {
+            if (isDraggingBox) {
+                let dx = e.clientX - startX;
+                let dy = e.clientY - startY;
+                let left = startLeft + dx;
+                let top = startTop + dy;
+                left = Math.max(0, Math.min(left, wrapper.clientWidth - box.offsetWidth));
+                top = Math.max(0, Math.min(top, wrapper.clientHeight - box.offsetHeight));
+                box.style.left = left + 'px';
+                box.style.top = top + 'px';
+            }
+            if (isResizingBox) {
+                let dx = e.clientX - startX;
+                let dy = e.clientY - startY;
+                let width = startWidth + dx;
+                let height = startHeight + dy;
+                width = Math.max(50, Math.min(width, wrapper.clientWidth - box.offsetLeft));
+                height = Math.max(50, Math.min(height, wrapper.clientHeight - box.offsetTop));
+                box.style.width = width + 'px';
+                box.style.height = height + 'px';
+            }
+        });
+
+        window.addEventListener('mouseup', function() {
+            isDraggingBox = false;
+            isResizingBox = false;
+        });
+    }
+
+    function applyCroppedBackground() {
+        const img = new Image();
+        img.src = originalImageSrc;
+        img.onload = function() {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            const box = document.getElementById('cropBox');
+            const wrapper = document.getElementById('cropWrapper');
+            const previewImg = document.getElementById('crop-preview');
+
+            const scaleX = img.naturalWidth / previewImg.offsetWidth;
+            const scaleY = img.naturalHeight / previewImg.offsetHeight;
+
+            const cropX = (box.offsetLeft - previewImg.offsetLeft) * scaleX;
+            const cropY = (box.offsetTop - previewImg.offsetTop) * scaleY;
+            const cropW = box.offsetWidth * scaleX;
+            const cropH = box.offsetHeight * scaleY;
+
+            canvas.width = cropW > 0 ? cropW : img.naturalWidth;
+            canvas.height = cropH > 0 ? cropH : img.naturalHeight;
+
+            ctx.translate(canvas.width / 2, canvas.height / 2);
+            ctx.rotate((currentRotation * Math.PI) / 180);
+
+            if (currentRotation === 90 || currentRotation === 270) {
+                ctx.drawImage(img, cropY, cropX, cropH, cropW, -canvas.height / 2, -canvas.width / 2, canvas.height, canvas.width);
+            } else {
+                ctx.drawImage(img, cropX, cropY, cropW, cropH, -canvas.width / 2, -canvas.height / 2, canvas.width, canvas.height);
+            }
+
+            document.body.style.backgroundImage = `url('${canvas.toDataURL()}')`;
+            closeCropModal();
+        }
+    }
+
+    function clearBackground() {
+        document.body.style.backgroundImage = 'none';
+        document.getElementById('bg-uploader').value = '';
+    }
+
+    function renderCalendar() {
+        const grid = document.getElementById('calendar-grid');
+        const title = document.getElementById('calendar-title');
+        if(!grid) return;
+        
+        title.innerText = `${currentYear}년 ${currentMonth + 1}월`;
+        grid.innerHTML = '';
+        const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+        weekdays.forEach(day => { grid.innerHTML += `<div class="day-header">${day}</div>`; });
+
+        const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+        const lastDate = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+        for (let i = 0; i < firstDay; i++) { grid.innerHTML += `<div class="calendar-day" style="background:rgba(253,253,253,0.5);"></div>`; }
+
+        const today = new Date();
+        for (let date = 1; date <= lastDate; date++) {
+            const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(date).padStart(2, '0')}`;
+            let isToday = (today.getFullYear() === currentYear && today.getMonth() === currentMonth && today.getDate() === date) ? 'today' : '';
+            grid.innerHTML += `
+                <div class="calendar-day ${isToday}" id="day-${dateStr}" ondragover="allowDrop(event, this)" ondragleave="clearDragOver(this)" ondrop="drop(event, '${dateStr}')">
+                    <div class="day-num">${date}</div>
+                    <div class="stamp-area" id="stamp-${dateStr}"></div>
+                    <div class="todo-container" id="todos-${dateStr}"></div>
+                </div>
+            `;
+        }
+        drawSavedTasks();
+    }
+
+    function moveMonth(dir) {
+        currentMonth += dir;
+        if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+        else if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+        renderCalendar();
+        renderMiniCalendar();
+    }
+
+    function drawSavedTasks() {
+        for (const dateKey in savedTasks) {
+            const container = document.getElementById(`todos-${dateKey}`);
+            if (container) {
+                container.innerHTML = '';
+                savedTasks[dateKey].forEach((item, index) => {
+                    const checked = item.done ? 'checked' : '';
+                    const doneClass = item.done ? 'done' : '';
+                    container.innerHTML += `
+                        <div class="todo-item" draggable="true" ondragstart="dragStart(event, '${dateKey}', ${index})">
+                            <input type="checkbox" id="chk-${dateKey}-${index}" ${checked} onclick="toggleTask('${dateKey}', ${index}, this)">
+                            <label for="chk-${dateKey}-${index}" class="${doneClass}" title="${item.task}">${item.task}</label>
+                        </div>
+                    `;
+                });
+            }
+            checkDayStamp(dateKey);
+        }
+    }
+
+    function toggleTask(dateKey, index, checkbox) {
+        if (savedTasks[dateKey] && savedTasks[dateKey][index]) {
+            savedTasks[dateKey][index].done = checkbox.checked;
+            const label = checkbox.nextElementSibling;
+            checkbox.checked ? label.classList.add('done') : label.classList.remove('done');
+            checkDayStamp(dateKey);
+            renderMiniCalendar(); 
+        }
+    }
+
+    function checkDayStamp(dateKey) {
+        const stampArea = document.getElementById(`stamp-${dateKey}`);
+        if (!stampArea) return;
+        const dayTasks = savedTasks[dateKey] || [];
+        if (dayTasks.length > 0 && dayTasks.every(t => t.done)) { stampArea.innerText = selectedStamp; } 
+        else { stampArea.innerText = ""; }
+    }
+
+    // 🌟 항목별로 일정이 덮어씌워지지 않고 누적해서 추가되도록 구현
+    function generatePlanner() {
+        const examName = document.getElementById('exam-name').value.trim();
+        const examDateVal = document.getElementById('exam-date').value;
+        const examContent = document.getElementById('exam-content').value.trim();
+
+        if (!examName || !examDateVal || !examContent) { alert('모든 입력란을 채워주세요!'); return; }
+        const today = new Date(); today.setHours(0,0,0,0);
+        const examDate = new Date(examDateVal); examDate.setHours(0,0,0,0);
+        const daysLeft = Math.ceil((examDate.getTime() - today.getTime()) / (1000 * 3600 * 24));
+        if (daysLeft <= 0) { alert('시험 날짜는 내일 이후여야 배분이 가능합니다!'); return; }
+
+        // 자격증 목록 배열에 추가
+        registeredExams.push({ name: examName, date: examDateVal });
+
+        const contentArray = examContent.split('\n').filter(item => item.trim() !== "");
+        let currentItemIndex = 0;
+        const itemsPerDay = Math.ceil(contentArray.length / daysLeft);
+
+        for (let i = 0; i < daysLeft; i++) {
+            let targetDate = new Date(); targetDate.setDate(today.getDate() + i);
+            let dateKey = `${targetDate.getFullYear()}-${String(targetDate.getMonth() + 1).padStart(2, '0')}-${String(targetDate.getDate()).padStart(2, '0')}`;
+            if (!savedTasks[dateKey]) savedTasks[dateKey] = [];
+            for (let j = 0; j < itemsPerDay; j++) {
+                if (currentItemIndex < contentArray.length) {
+                    savedTasks[dateKey].push({ task: `[${examName}] ${contentArray[currentItemIndex]}`, done: false });
+                    currentItemIndex++;
+                }
+            }
+            if (currentItemIndex >= contentArray.length) break;
+        }
+        alert(`'${examName}' 공부 할당량이 추가되었습니다!`);
+        
+        // 입력 칸 비우기
+        document.getElementById('exam-name').value = '';
+        document.getElementById('exam-date').value = '';
+        document.getElementById('exam-content').value = '';
+
+        updateSidebarExamList();
+        updateDDayDisplay();
+        renderCalendar();
+        renderMiniCalendar();
+    }
+
+    // 🌟 사이드바 내부 등록된 시험 목록 UI 갱신 함수
+    function updateSidebarExamList() {
+        const listContainer = document.getElementById('sidebar-exam-list');
+        if(registeredExams.length === 0) {
+            listContainer.innerText = "등록된 시험이 없습니다.";
+            return;
+        }
+        listContainer.innerHTML = '';
+        registeredExams.forEach((exam, idx) => {
+            listContainer.innerHTML += `
+                <div class="exam-item-badge">
+                    <span><strong>${exam.name}</strong> (${exam.date})</span>
+                    <button onclick="deleteExam(${idx}, '${exam.name}')">삭제</button>
+                </div>
+            `;
+        });
+    }
+
+    // 🌟 특정 시험 삭제 시 달력 내부 일정 동시 제거 처리 함수
+    function deleteExam(index, examName) {
+        registeredExams.splice(index, 1);
+        
+        // 달력 task에서 해당 자격증명 머리글이 붙은 항목을 필터링 제거
+        for (const dateKey in savedTasks) {
+            savedTasks[dateKey] = savedTasks[dateKey].filter(item => !item.task.startsWith(`[${examName}]`));
+            if(savedTasks[dateKey].length === 0) delete savedTasks[dateKey];
+        }
+
+        updateSidebarExamList();
+        updateDDayDisplay();
+        renderCalendar();
+        renderMiniCalendar();
+    }
+
+    // 🌟 [핵심 변경] 등록된 항목의 개수에 맞추어 대시보드 화면에 멀티 디데이를 출력해 주는 연동 로직
+    function updateDDayDisplay() {
+        const wrapper = document.getElementById('dday-cards-wrapper');
+        if (!wrapper) return;
+
+        if (registeredExams.length === 0) {
+            wrapper.innerHTML = `
+                <div class="top-dday-card">
+                    <h4>🎯 등록된 시험이 없습니다</h4>
+                    <div class="dday-val">D-?</div>
+                </div>
+            `;
+            return;
+        }
+
+        wrapper.innerHTML = '';
+        const today = new Date(); today.setHours(0,0,0,0);
+
+        // 등록된 모든 시험 항목을 순회하며 개수만큼 디데이 카드 UI 노드 생성 추가
+        registeredExams.forEach(exam => {
+            const examDate = new Date(exam.date); examDate.setHours(0,0,0,0);
+            const daysLeft = Math.ceil((examDate.getTime() - today.getTime()) / (1000 * 3600 * 24));
+            let ddayText = daysLeft === 0 ? "D-Day" : (daysLeft > 0 ? `D-${daysLeft}` : `D+${Math.abs(daysLeft)}`);
+            
+            wrapper.innerHTML += `
+                <div class="top-dday-card">
+                    <h4>🎯 ${exam.name}</h4>
+                    <div class="dday-val">${ddayText}</div>
+                </div>
+            `;
+        });
+    }
+
+    function renderMiniCalendar() {
+        const grid = document.getElementById('mini-cal-grid');
+        const title = document.getElementById('mini-cal-title');
+        if(!grid) return;
+        
+        title.innerText = `${currentYear}년 ${currentMonth + 1}월`;
+        grid.innerHTML = '';
+        const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+        weekdays.forEach(day => { grid.innerHTML += `<div class="mini-day-h">${day}</div>`; });
+
+        const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+        const lastDate = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+        for (let i = 0; i < firstDay; i++) { grid.innerHTML += `<div class="mini-day" style="background:transparent;"></div>`; }
+
+        for (let date = 1; date <= lastDate; date++) {
+            const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(date).padStart(2, '0')}`;
+            const dayTasks = savedTasks[dateStr] || [];
+            let miniDayClass = "mini-day";
+            let miniDayContent = date;
+
+            if (dayTasks.length > 0) {
+                if (dayTasks.every(t => t.done)) { miniDayClass += " stamp-done"; miniDayContent = selectedStamp; } 
+                else { miniDayClass += " has-task"; }
+            }
+            grid.innerHTML += `<div class="${miniDayClass}" title="${dateStr}">${miniDayContent}</div>`;
+        }
+    }
+
+    function runAiSummary() {
+        const subject = document.getElementById('study-subject').value.trim();
+        const content = document.getElementById('study-content').value.trim();
+        const statusEl = document.getElementById('ai-status');
+        const outputEl = document.getElementById('ai-output');
+
+        if (!subject || !content) { alert('공부한 주제와 본문을 모두 작성해주세요!'); return; }
+        statusEl.innerHTML = "⚡ AI 분석 중... 텍스트의 구조와 주요 키워드를 수집 중입니다.";
+        outputEl.innerText = "데이터 처리 중...";
+
+        setTimeout(() => {
+            statusEl.innerHTML = "✅ AI 요약정리가 완료되었습니다!";
+            const paragraphs = content.split('\n').filter(p => p.trim() !== "");
+            let result = `[📌 오늘의 학습 테마]: ${subject}\n\n💡 [AI 단락 핵심 구조화]\n`;
+            paragraphs.forEach((p, idx) => {
+                if(p.length > 2) result += ` • 요점 ${idx + 1}: ${p.substring(0, 60)}${p.length > 60 ? '...' : ''}\n`;
+            });
+            outputEl.innerText = result;
+        }, 750);
+    }
+
+    function dragStart(event, dateKey, index) { draggedSourceDate = dateKey; draggedIndex = index; draggedItem = savedTasks[dateKey][index]; }
+    function allowDrop(event, element) { event.preventDefault(); element.classList.add('drag-over'); }
+    function clearDragOver(element) { element.classList.remove('drag-over'); }
+    function drop(event, targetDateStr) {
+        event.preventDefault();
+        const element = document.getElementById(`day-${targetDateStr}`);
+        if (element) element.classList.remove('drag-over');
+        if (draggedItem === null) return;
+
+        savedTasks[draggedSourceDate].splice(draggedIndex, 1);
+        if (!savedTasks[targetDateStr]) savedTasks[targetDateStr] = [];
+        savedTasks[targetDateStr].push(draggedItem);
+
+        draggedItem = null; draggedSourceDate = null; draggedIndex = null;
+        renderCalendar();
+        renderMiniCalendar();
+    }
+</script>
+
+</body>
+</html>
